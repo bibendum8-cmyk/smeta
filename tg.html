@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="format-detection" content="telephone=no">
+<title>Смета на отделку — калькулятор на объекте</title>
+<noscript>
+<div style="background:#fdeaea;color:#8a1f1f;padding:14px 16px;font-family:system-ui,sans-serif">
+<b>Калькулятор не запущен.</b> На iPhone откройте этот файл через Safari: приложение «Файлы» → нажмите на файл → «Поделиться» → «Открыть в Safari». В предпросмотре «Файлов» скрипты не работают.
+</div>
+</noscript>
+<style>
+:root{
+  --bg:#f4f6f8; --surface:#ffffff; --text:#1c2733; --muted:#5d6b7a;
+  --accent:#2f6fb2; --accent-dark:#1e4f85; --line:#d7dee6; --ok:#1c7c4c; --warn:#b0541f;
+  --s1:6px; --s2:10px; --s3:16px; --s4:24px; --radius:10px; --maxw:860px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+header{background:var(--accent-dark);color:#fff;padding:var(--s3) var(--s3) calc(var(--s3) + 4px)}
+header h1{margin:0;font-size:1.25rem;letter-spacing:.2px}
+@media(min-width:520px){header h1{font-size:1.65rem}}
+header p{margin:var(--s1) 0 0;font-size:.9rem;opacity:.85;max-width:60ch}
+main{max-width:var(--maxw);margin:0 auto;padding:var(--s3)}
+section{margin:0 0 var(--s4)}
+h2{font-size:1.05rem;margin:0 0 var(--s2);color:var(--accent-dark)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:var(--s3)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--s2)}
+label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:3px}
+input,select{width:100%;padding:10px 12px;font-size:1rem;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--text)}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+.modes{display:flex;gap:var(--s1);flex-wrap:wrap}
+.modes label{display:flex;align-items:center;gap:6px;font-size:.92rem;color:var(--text);background:#eef3f8;border:1px solid var(--line);border-radius:20px;padding:8px 14px;cursor:pointer;margin:0}
+.modes input{width:auto}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th{font-size:.75rem;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);text-align:left;padding:6px 8px;border-bottom:2px solid var(--line)}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.num{text-align:right;white-space:nowrap}
+td .rowrate,.rowqty{width:88px;text-align:right;padding:8px}
+td .rowname{font-weight:600}
+tr.off td{color:#98a4b0}
+tr.off .rowname{font-weight:400}
+.chk{width:20px;height:20px}
+button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:11px 16px;background:var(--accent);color:#fff;font-weight:600}
+button:focus{outline:2px solid var(--accent-dark);outline-offset:2px}
+button.ghost{background:#e7edf3;color:var(--accent-dark)}
+.actions{display:flex;gap:var(--s2);flex-wrap:wrap}
+.total-box{display:flex;flex-wrap:wrap;gap:var(--s3)}
+.total-box div{flex:1 1 160px}
+.big{font-size:1.45rem;font-weight:700;color:var(--accent-dark)}
+.small{font-size:.8rem;color:var(--muted)}
+.tag{display:inline-block;padding:2px 10px;border-radius:12px;font-size:.78rem;font-weight:600}
+.tag.ok{background:#e3f4ea;color:var(--ok)}
+.tag.warn{background:#f7ecdd;color:var(--warn)}
+details{margin-top:var(--s3)}
+details summary{cursor:pointer;font-size:.9rem;color:var(--muted)}
+#errbox{display:none;background:#fdeaea;color:#8a1f1f;border:1px solid #f0bcbc;border-radius:8px;padding:10px 12px;font-size:.85rem;margin-bottom:var(--s3)}
+footer{max-width:var(--maxw);margin:0 auto;padding:0 var(--s3) var(--s4);font-size:.78rem;color:var(--muted)}
+#printSheet{display:none}
+@media print{
+  body{background:#fff}
+  header,main,.actions,details,footer,#errbox{display:none!important}
+  #printSheet{display:block;padding:0;font-size:11pt}
+  #printSheet h1{font-size:16pt;margin:0 0 2pt}
+  #printSheet table{font-size:10pt}
+  #printSheet th{text-transform:none;color:#000}
+  #printSheet .tot{font-weight:700}
+}
+</style>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+<header>
+  <h1>Смета на отделку — калькулятор на объекте</h1>
+  <p>Заполняйте объёмы на месте: итог пересчитывается сразу. Работает офлайн, тарифы и данные сохраняются на устройстве.</p>
+</header>
+
+<main>
+<div id="errbox"></div>
+
+<section>
+  <h2>Заказчик и объект</h2>
+  <div class="card grid">
+    <div><label for="cName">Заказчик</label><input id="cName" placeholder="Фамилия Имя"></div>
+    <div><label for="cPhone">Телефон</label><input id="cPhone" inputmode="tel" placeholder="+7 ___ ___-__-__"></div>
+    <div><label for="cAddr">Объект (адрес, ЖК)</label><input id="cAddr" placeholder="ул. Парусная, д. _"></div>
+    <div><label for="cExec">Исполнитель</label><input id="cExec" placeholder="ООО «Ординар»"></div>
+  </div>
+</section>
+
+<section>
+  <h2>Параметры квартиры</h2>
+  <div class="card">
+    <div class="modes" role="radiogroup" aria-label="Тип ремонта">
+      <label><input type="radio" name="mode" value="cosmetic"> Косметический</label>
+      <label><input type="radio" name="mode" value="capital" checked> Капитальный</label>
+      <label><input type="radio" name="mode" value="full"> Под ключ</label>
+    </div>
+    <div class="grid" style="margin-top:12px">
+      <div><label for="pArea">Площадь, м²</label><input id="pArea" type="number" inputmode="decimal" min="1" step="0.1" value="60"></div>
+      <div><label for="pCeil">Потолки, м</label><input id="pCeil" type="number" inputmode="decimal" min="2.2" max="4" step="0.05" value="2.7"></div>
+      <div><label for="pBath">Санузлов, шт</label><input id="pBath" type="number" inputmode="numeric" min="0" max="5" step="1" value="1"></div>
+      <div><label for="pBathArea">Площадь санузла, м²</label><input id="pBathArea" type="number" inputmode="decimal" min="0" step="0.5" value="5"></div>
+      <div><label for="pApron">Фартук кухни, м²</label><input id="pApron" type="number" inputmode="decimal" min="0" step="0.5" value="3"></div>
+      <div><label for="pDoors">Межкомнатных дверей, шт</label><input id="pDoors" type="number" inputmode="numeric" min="0" max="20" step="1" value="3"></div>
+      <div><label for="pType">Тип жилья</label>
+        <select id="pType"><option value="new">Новостройка</option><option value="used" selected>Вторичка</option></select>
+      </div>
+      <div><label for="pMat">Материалы, % от работ</label><input id="pMat" type="number" inputmode="numeric" min="0" max="150" step="5" value="65"></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Виды работ</h2>
+  <div class="card" style="padding:0;overflow-x:auto">
+    <table id="worksTable">
+      <thead><tr><th></th><th>Работа</th><th style="text-align:right">Объём</th><th style="text-align:right">Тариф, ₽</th><th class="num">Сумма, ₽</th><th></th></tr></thead>
+      <tbody id="worksBody"></tbody>
+    </table>
+  </div>
+  <p class="small" style="margin:6px 4px 0">Снимите галочку у ненужного вида работ. Кнопка ⟳ возвращает расчётный объём.</p>
+</section>
+
+<section>
+  <h2>Итог</h2>
+  <div class="card">
+    <div class="total-box">
+      <div><div class="small">Работы</div><div class="big" id="tWorks">—</div></div>
+      <div><div class="small">Материалы (<span id="tMatPct">65</span>%)</div><div class="big" id="tMat">—</div></div>
+      <div><div class="small">Итого по смете</div><div class="big" id="tAll">—</div></div>
+      <div><div class="small">Цена за м²</div><div class="big" id="tPerM2">—</div></div>
+      <div><div class="small">Ориентировочный срок</div><div class="big" id="tDays">—</div></div>
+    </div>
+    <p style="margin:12px 0 0" class="small"><span id="marketTag" class="tag ok">в рыночном диапазоне</span> <span id="marketHint"></span></p>
+  </div>
+</section>
+
+<section>
+  <div class="actions">
+    <button type="button" id="btnPrint">Печать / PDF</button>
+    <button type="button" class="ghost" id="btnReset">Очистить всё</button>
+  </div>
+  <details>
+    <summary>Вернуть стандартные тарифы (СПб, ориентиры 2026)</summary>
+    <p class="small">Кнопка ниже восстановит тарифы по умолчанию: черновая отделка ~9 000–20 000 ₽/м², под ключ ~14 000–26 000 ₽/м². Ориентиры редактируемые — проверьте перед выдачей сметы.</p>
+    <button type="button" class="ghost" id="btnDefRates">Сбросить тарифы</button>
+  </details>
+</section>
+</main>
+
+<footer>
+Тарифы в калькуляторе — редактируемые ориентиры для Санкт-Петербурга, а не гарантированные цены. Перед выдачей заказчику сверяйте объёмы и ставки с фактическими условиями на объекте. Все данные хранятся только на вашем устройстве.
+</footer>
+
+<div id="printSheet" aria-hidden="true"></div>
+
+<script>
+"use strict";
+var WORKS = [
+  {id:"dem", name:"Демонтаж старой отделки", unit:"м²", rate:400, modes:["cosmetic","capital","full"],
+   auto:function(p){return p.type==="used" ? p.area : p.area*0.2;}},
+  {id:"demt", name:"Демонтаж старой плитки и стяжки", unit:"м²", rate:900, modes:["capital","full"],
+   auto:function(p){return p.type==="used" ? (p.bathArea*p.bath*3 + p.apron) : 0;}},
+  {id:"ddoor", name:"Демонтаж межкомнатных дверей", unit:"шт", rate:1500, modes:["capital","full"], auto:function(p){return p.doors;}},
+  {id:"part", name:"Возведение перегородок (ГКЛ)", unit:"м²", rate:1200, modes:["capital","full"], auto:function(){return 0;}},
+  {id:"gklw", name:"Выравнивание стен гипсокартоном", unit:"м²", rate:1100, modes:["capital","full"], defOff:true, auto:function(){return 0;}},
+  {id:"elec", name:"Электромонтажные работы (штробление, кабель, щиток)", unit:"м²", rate:1100, modes:["capital","full"], auto:function(p){return p.area;}},
+  {id:"san", name:"Сантехнические работы (трубы, коллектор, инсталляция)", unit:"санузел", rate:48000, modes:["capital","full"], auto:function(p){return p.bath;}},
+  {id:"sht", name:"Штукатурка стен", unit:"м²", rate:1000, modes:["capital","full"], auto:function(p){return p.area*2.6;}},
+  {id:"shp", name:"Шпаклёвка и подготовка стен", unit:"м²", rate:450, modes:["capital","full"], auto:function(p){return p.area*2.6;}},
+  {id:"gklp", name:"Потолок из ГКЛ (альтернатива натяжному)", unit:"м²", rate:1400, modes:["full"], defOff:true, auto:function(){return 0;}},
+  {id:"sty", name:"Стяжка пола", unit:"м²", rate:1000, modes:["capital","full"], auto:function(p){return p.area;}},
+  {id:"tepol", name:"Тёплый пол (монтаж)", unit:"м²", rate:1800, modes:["capital","full"], defOff:true, auto:function(){return 0;}},
+  {id:"hyd", name:"Гидроизоляция санузла и кухни", unit:"м²", rate:800, modes:["capital","full"], auto:function(p){return p.bathArea*p.bath*2.5;}},
+  {id:"plit", name:"Укладка плитки (санузел, кухня, фартук)", unit:"м²", rate:2500, modes:["capital","full"], auto:function(p){return p.bathArea*p.bath*3 + p.apron;}},
+  {id:"dekor", name:"Декоративная штукатурка стен", unit:"м²", rate:3000, modes:["full"], defOff:true, auto:function(){return 0;}},
+  {id:"mal", name:"Покраска стен и потолка", unit:"м²", rate:650, modes:["cosmetic","capital","full"], auto:function(p){return p.area*3.6;}},
+  {id:"obl", name:"Поклейка обоев", unit:"м²", rate:550, modes:["cosmetic","capital","full"], defOff:true, auto:function(p){return p.area*2.6;}},
+  {id:"pot", name:"Натяжной потолок", unit:"м²", rate:900, modes:["full"], auto:function(p){return p.area;}},
+  {id:"pol", name:"Укладка напольного покрытия (ламинат, кварцвинил)", unit:"м²", rate:750, modes:["cosmetic","full"], auto:function(p){return p.area;}},
+  {id:"plint", name:"Установка плинтусов", unit:"м.п.", rate:350, modes:["cosmetic","capital","full"], auto:function(p){return 4*Math.sqrt(p.area);}},
+  {id:"otkos", name:"Откосы окон и дверей (отделка)", unit:"м.п.", rate:800, modes:["capital","full"], defOff:true, auto:function(){return 0;}},
+  {id:"door", name:"Установка межкомнатных дверей", unit:"шт", rate:7500, modes:["full"], auto:function(p){return p.doors;}},
+  {id:"vdoor", name:"Замена входной двери (монтаж)", unit:"шт", rate:8000, modes:["capital","full"], defOff:true, auto:function(){return 0;}},
+  {id:"ros", name:"Установка розеток и выключателей", unit:"точек", rate:900, modes:["full"], auto:function(p){return p.area*1.2;}},
+  {id:"svet", name:"Установка светильников и люстр", unit:"шт", rate:1500, modes:["full"], defOff:true, auto:function(){return 0;}},
+  {id:"rad", name:"Замена радиаторов отопления", unit:"шт", rate:9000, modes:["capital","full"], defOff:true, auto:function(){return 0;}},
+  {id:"polot", name:"Установка полотенцесушителя", unit:"шт", rate:5000, modes:["capital","full"], auto:function(p){return p.bath;}},
+  {id:"trap", name:"Душевой трап или поддон", unit:"шт", rate:12000, modes:["full"], defOff:true, auto:function(){return 0;}},
+  {id:"sant", name:"Установка сантехники (ванна, унитаз, раковина)", unit:"санузел", rate:15000, modes:["full"], auto:function(p){return p.bath;}},
+  {id:"mus", name:"Уборка и вынос мусора", unit:"м²", rate:150, modes:["cosmetic","capital","full"], auto:function(p){return p.area;}}
+];
+var MODE_NAMES = {cosmetic:"Косметический", capital:"Капитальный", full:"Под ключ"};
+var MARKET = {cosmetic:[4500,9000], capital:[9000,20000], full:[14000,26000]};
+var MODE_DAYS = {cosmetic:0.4, capital:0.9, full:1.3};
+var LS_KEY = "smeta_otdelka_v3";
+
+var state = {mode:"capital", rates:{}, dirty:{}, on:{}};
+var tbody = document.getElementById("worksBody");
+var rows = {};
+
+function nf(n){ if(!isFinite(n)) return "—"; return new Intl.NumberFormat("ru-RU",{maximumFractionDigits:0}).format(Math.round(n)); }
+function num(v){ var x = parseFloat(String(v).replace(",",".")); return isFinite(x)?x:0; }
+function each(list, fn){ for(var i=0;i<list.length;i++){ fn(list[i]); } }
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+window.onerror = function(msg){
+  var box = document.getElementById("errbox");
+  if(box){ box.style.display="block"; box.textContent = "Ошибка калькулятора: " + msg + ". Если вы открыли файл из «Файлов» — откройте его через Safari: «Поделиться» → «Открыть в Safari»."; }
+};
+
+function buildRows(){
+  tbody.innerHTML = "";
+  WORKS.forEach(function(w){
+    var tr = document.createElement("tr");
+    tr.innerHTML = '<td><input type="checkbox" class="chk"></td>'+
+      '<td><span class="rowname">'+w.name+'</span><br><span class="small">'+w.unit+'</span></td>'+
+      '<td class="num"><input class="rowqty" type="number" inputmode="decimal" min="0" step="0.1"></td>'+
+      '<td class="num"><input class="rowrate" type="number" inputmode="numeric" min="0" step="50"></td>'+
+      '<td class="num wsum">—</td>'+
+      '<td><button type="button" class="ghost rst" title="Вернуть расчётный объём" style="padding:6px 10px">&#10227;</button></td>';
+    var chk = tr.querySelector(".chk"),
+        qi = tr.querySelector(".rowqty"),
+        ri = tr.querySelector(".rowrate"),
+        rst = tr.querySelector(".rst");
+    qi.addEventListener("input", function(){ state.dirty[w.id]=true; calc(); });
+    ri.addEventListener("input", function(){ state.rates[w.id]=num(ri.value); calc(); });
+    chk.addEventListener("change", function(){ state.on[w.id]=chk.checked; calc(); });
+    rst.addEventListener("click", function(){ state.dirty[w.id]=false; qi.value=autoQty(w); calc(); });
+    rows[w.id] = {tr:tr, chk:chk, qty:qi, rate:ri};
+    tbody.appendChild(tr);
+  });
+}
+
+function params(){
+  return {
+    area:num(document.getElementById("pArea").value),
+    ceil:num(document.getElementById("pCeil").value),
+    bath:num(document.getElementById("pBath").value),
+    bathArea:num(document.getElementById("pBathArea").value),
+    apron:num(document.getElementById("pApron").value),
+    doors:num(document.getElementById("pDoors").value),
+    type:document.getElementById("pType").value,
+    mat:num(document.getElementById("pMat").value)
+  };
+}
+
+function autoQty(w){ return w.auto(params()); }
+
+function applyMode(){
+  WORKS.forEach(function(w){
+    var r = rows[w.id];
+    if(!r) return;
+    var visible = w.modes.indexOf(state.mode) >= 0;
+    r.tr.style.display = visible ? "" : "none";
+    if(!Object.prototype.hasOwnProperty.call(state.on, w.id)) state.on[w.id] = visible && !w.defOff;
+    if(!visible) state.on[w.id] = false;
+    r.chk.checked = state.on[w.id];
+    if(!state.dirty[w.id]){ r.qty.value = Math.round(autoQty(w)*10)/10; }
+    if(!Object.prototype.hasOwnProperty.call(state.rates, w.id)) state.rates[w.id] = w.rate;
+    r.rate.value = state.rates[w.id];
+    if(state.on[w.id]){ r.tr.className = r.tr.className.replace(" off",""); }
+    else if(r.tr.className.indexOf("off")<0){ r.tr.className = r.tr.className + " off"; }
+  });
+}
+
+function calc(){
+  var p = params();
+  var sum = 0;
+  WORKS.forEach(function(w){
+    var r = rows[w.id];
+    if(!r) return;
+    var q = num(r.qty.value), rt = num(r.rate.value);
+    var s = r.chk.checked ? q*rt : 0;
+    r.tr.querySelector(".wsum").textContent = nf(s);
+    sum += s;
+  });
+  var matPct = p.mat;
+  var mat = sum * matPct/100;
+  var all = sum + mat;
+  var perM2 = p.area>0 ? all/p.area : 0;
+  var days = p.area>0 ? Math.ceil(p.area*MODE_DAYS[state.mode]/15) : 0;
+  document.getElementById("tWorks").textContent = nf(sum)+" \u20BD";
+  document.getElementById("tMat").textContent = nf(mat)+" \u20BD";
+  document.getElementById("tMatPct").textContent = matPct;
+  document.getElementById("tAll").textContent = nf(all)+" \u20BD";
+  document.getElementById("tPerM2").textContent = nf(perM2)+" \u20BD";
+  document.getElementById("tDays").textContent = days>0 ? days+" раб. дн." : "—";
+  var range = MARKET[state.mode];
+  var tag = document.getElementById("marketTag");
+  var hint = document.getElementById("marketHint");
+  if(perM2>=range[0] && perM2<=range[1]){
+    tag.className="tag ok"; tag.textContent="в рыночном диапазоне";
+    hint.textContent = "Для «"+MODE_NAMES[state.mode]+"» ориентир в СПб: "+nf(range[0])+"–"+nf(range[1])+" ₽/м².";
+  } else if(perM2<range[0]){
+    tag.className="tag ok"; tag.textContent="ниже рынка — проверьте маржу";
+    hint.textContent = "Ориентир: "+nf(range[0])+"–"+nf(range[1])+" ₽/м².";
+  } else {
+    tag.className="tag warn"; tag.textContent="выше рыночного диапазона";
+    hint.textContent = "Ориентир: "+nf(range[0])+"–"+nf(range[1])+" ₽/м².";
+  }
+  save();
+}
+
+function save(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){}
+}
+
+function load(){
+  try{
+    var raw = localStorage.getItem(LS_KEY);
+    if(raw){ var s = JSON.parse(raw); if(s) state = s; }
+    if(!state.rates) state.rates = {};
+    if(!state.dirty) state.dirty = {};
+    if(!state.on) state.on = {};
+    if(!state.mode) state.mode = "capital";
+  }catch(e){}
+}
+
+function resetAll(){
+  if(!confirm("Очистить данные сметы? Тарифы вернутся к стандартным.")) return;
+  try{ localStorage.removeItem(LS_KEY); }catch(e){}
+  state = {mode:"capital", rates:{}, dirty:{}, on:{}};
+  document.getElementById("cName").value="";
+  document.getElementById("cPhone").value="";
+  document.getElementById("cAddr").value="";
+  document.getElementById("cExec").value="ООО «Ординар»";
+  document.getElementById("pArea").value=60; document.getElementById("pCeil").value=2.7;
+  document.getElementById("pBath").value=1; document.getElementById("pBathArea").value=5;
+  document.getElementById("pApron").value=3; document.getElementById("pDoors").value=3;
+  document.getElementById("pType").value="used"; document.getElementById("pMat").value=65;
+  each(document.querySelectorAll('input[name="mode"]'), function(r){ r.checked = (r.value==="capital"); });
+  applyMode(); calc();
+}
+
+function resetRates(){
+  state.rates = {}; state.dirty = {}; applyMode(); calc();
+}
+
+function fmtDate(){ var d=new Date(); return d.toLocaleDateString("ru-RU"); }
+
+function buildPrint(){
+  var p = params();
+  var rowsHtml = "";
+  var total = 0;
+  WORKS.forEach(function(w){
+    var r = rows[w.id];
+    if(!r || !r.chk.checked) return;
+    var q = num(r.qty.value), rt = num(r.rate.value), s = q*rt; total += s;
+    rowsHtml += "<tr><td>"+w.name+"</td><td>"+r.qty.value+" "+w.unit+"</td><td style='text-align:right'>"+nf(rt)+"</td><td style='text-align:right'>"+nf(s)+"</td></tr>";
+  });
+  var mat = total*num(p.mat)/100;
+  var all = total+mat;
+  var perM2 = p.area>0? all/p.area : 0;
+  var days = Math.ceil(p.area*MODE_DAYS[state.mode]/15);
+  document.getElementById("printSheet").innerHTML =
+    "<h1>Смета на отделочные работы</h1>"+
+    "<p>Дата: "+fmtDate()+" · Тип ремонта: "+MODE_NAMES[state.mode]+"</p>"+
+    "<p><b>Исполнитель:</b> "+esc(document.getElementById("cExec").value||"—")+
+    "<br><b>Заказчик:</b> "+esc(document.getElementById("cName").value||"—")+
+    " · "+esc(document.getElementById("cPhone").value||"—")+
+    "<br><b>Объект:</b> "+esc(document.getElementById("cAddr").value||"—")+
+    " · площадь "+esc(String(p.area))+" м²</p>"+
+    "<table><thead><tr><th>Работа</th><th>Объём</th><th style='text-align:right'>Тариф, ₽</th><th style='text-align:right'>Сумма, ₽</th></tr></thead><tbody>"+
+    rowsHtml+
+    "<tr><td>Материалы ("+num(p.mat)+"% от работ)</td><td></td><td></td><td style='text-align:right'>"+nf(mat)+"</td></tr>"+
+    "<tr class='tot'><td>ИТОГО</td><td></td><td></td><td style='text-align:right'>"+nf(all)+" ₽</td></tr>"+
+    "<tr><td>Цена за м²</td><td></td><td></td><td style='text-align:right'>"+nf(perM2)+" ₽</td></tr>"+
+    "<tr><td>Ориентировочный срок работ</td><td></td><td></td><td style='text-align:right'>"+days+" раб. дн.</td></tr>"+
+    "</tbody></table>"+
+    "<p style='margin-top:14pt'>Смета предварительная: итоговая стоимость фиксируется в договоре после замера. В стоимость не включены: мебель, сантехприборы, светильники и радиаторы.</p>"+
+    "<p style='margin-top:24pt'>Заказчик ___________________ / подпись / &nbsp;&nbsp;&nbsp;&nbsp; Исполнитель ___________________ / подпись /</p>";
+}
+
+document.getElementById("btnPrint").addEventListener("click", function(){ buildPrint(); try{ window.print(); }catch(e){} });
+document.getElementById("btnReset").addEventListener("click", resetAll);
+document.getElementById("btnDefRates").addEventListener("click", resetRates);
+each(document.querySelectorAll('input[name="mode"]'), function(r){
+  r.addEventListener("change", function(){
+    state.mode = r.value;
+    state.on = {};          // сброс: каждый режим получает свой набор работ по умолчанию
+    applyMode(); calc();
+  });
+});
+each(["pArea","pCeil","pBath","pBathArea","pApron","pDoors","pType","pMat"], function(id){
+  document.getElementById(id).addEventListener("input", function(){
+    if(id==="pMat"){ document.getElementById("tMatPct").textContent = document.getElementById(id).value; }
+    applyMode(); calc();
+  });
+});
+each(["cName","cPhone","cAddr","cExec"], function(id){
+  document.getElementById(id).addEventListener("input", save);
+});
+window.addEventListener("beforeprint", buildPrint);
+
+load();
+if(state.mode !== "capital"){
+  var sel = document.querySelector('input[name="mode"][value="'+state.mode+'"]');
+  if(sel) sel.checked = true;
+}
+buildRows();
+applyMode();
+calc();
+
+/* ===== Telegram Mini App интеграция ===== */
+function tgAvailable(){
+  return typeof window.Telegram !== "undefined" && window.Telegram.WebApp && typeof window.Telegram.WebApp.ready === "function";
+}
+function typeLabel(){
+  return document.getElementById("pType") && document.getElementById("pType").value === "new" ? "Новостройка" : "Вторичка";
+}
+function modeLabel(){
+  if (state.mode === "cosmetic") return "Косметический";
+  if (state.mode === "capital") return "Капитальный";
+  return "Под ключ";
+}
+function tgInit(){
+  try {
+    if (tgAvailable()) {
+      var tg = window.Telegram.WebApp;
+      tg.ready();
+      tg.expand();
+      if (typeof tg.setHeaderColor === "function") { try { tg.setHeaderColor("#1F4E79"); } catch(e) {} }
+      if (typeof tg.disableVerticalSwipes === "function") { try { tg.disableVerticalSwipes(); } catch(e) {} }
+    }
+  } catch(e) {}
+  try {
+    var b = document.createElement("button");
+    b.id = "btnSummary";
+    b.textContent = "Сводка для чата";
+    b.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:50;padding:10px 14px;border-radius:10px;border:0;background:#1F4E79;color:#fff;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.25);";
+    b.onclick = showSummary;
+    document.body.appendChild(b);
+  } catch(e) {}
+}
+function buildSummary(){
+  var gv = function(id){ var el = document.getElementById(id); return el ? el.textContent : "?"; };
+  var gi = function(id){ var el = document.getElementById(id); return el ? el.value : "?"; };
+  var lines = [];
+  lines.push("СМЕТА НА ОТДЕЛОЧНЫЕ РАБОТЫ");
+  lines.push("Площадь: " + gi("pArea") + " м² | Тип жилья: " + typeLabel() + " | Ремонт: " + modeLabel());
+  lines.push("");
+  var trs = Array.prototype.slice.call(document.querySelectorAll("#worksBody tr"));
+  trs.forEach(function(tr){
+    if (tr.style.display === "none") return;
+    var name = tr.querySelector(".rowname") ? tr.querySelector(".rowname").textContent.trim() : "";
+    var unit = tr.querySelector(".small") ? tr.querySelector(".small").textContent.trim() : "";
+    var chk = tr.querySelector(".chk");
+    var qty = tr.querySelector(".rowqty");
+    var rate = tr.querySelector(".rowrate");
+    var q = qty ? parseFloat(String(qty.value).replace(",", ".")) : 0;
+    if (chk && chk.checked && qty && rate && q > 0) {
+      lines.push(name + " — " + qty.value + " " + unit + " × " + rate.value);
+    }
+  });
+  lines.push("");
+  lines.push("Работы: " + gv("tWorks"));
+  lines.push("Материалы: " + gv("tMat"));
+  lines.push("ИТОГО: " + gv("tAll") + " (" + gv("tPerM2") + " ₽/м²), срок ~" + gv("tDays") + " раб. дн.");
+  return lines.join("\n");
+}
+function showSummary(){
+  var old = document.getElementById("tgSummaryOverlay");
+  if (old) old.parentNode.removeChild(old);
+  var ov = document.createElement("div");
+  ov.id = "tgSummaryOverlay";
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:60;display:flex;align-items:center;justify-content:center;padding:14px;";
+  var card = document.createElement("div");
+  card.style.cssText = "background:#fff;border-radius:12px;padding:14px;max-width:420px;width:100%;";
+  var t = document.createElement("div");
+  t.textContent = "Скопируйте и отправьте в чат";
+  t.style.cssText = "font-weight:700;margin-bottom:8px;font-size:14px;";
+  var ta = document.createElement("textarea");
+  ta.value = buildSummary();
+  ta.readOnly = true;
+  ta.style.cssText = "width:100%;height:44vh;font-size:12px;font-family:monospace;padding:8px;box-sizing:border-box;border:1px solid #B0BEC9;border-radius:8px;";
+  var row = document.createElement("div");
+  row.style.cssText = "display:flex;gap:8px;margin-top:10px;";
+  var copy = document.createElement("button");
+  copy.textContent = "Копировать";
+  copy.style.cssText = "flex:1;padding:10px;border:0;border-radius:8px;background:#1F4E79;color:#fff;font-size:14px;";
+  copy.onclick = function(){
+    var done = function(){ copy.textContent = "Скопировано ✓";
+      try { if (tgAvailable() && window.Telegram.WebApp.HapticFeedback) window.Telegram.WebApp.HapticFeedback.notificationOccurred("success"); } catch(e) {} };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(ta.value).then(done, function(){ fallbackCopy(ta); done(); });
+    } else { fallbackCopy(ta); done(); }
+  };
+  function fallbackCopy(el){
+    try { el.focus(); el.select(); document.execCommand("copy"); } catch(e) {}
+  }
+  var close = document.createElement("button");
+  close.textContent = "Закрыть";
+  close.style.cssText = "flex:1;padding:10px;border:1px solid #B0BEC9;border-radius:8px;background:#fff;font-size:14px;";
+  close.onclick = function(){ ov.parentNode.removeChild(ov); };
+  row.appendChild(copy); row.appendChild(close);
+  card.appendChild(t); card.appendChild(ta); card.appendChild(row);
+  ov.appendChild(card);
+  document.body.appendChild(ov);
+}
+tgInit();
+</script>
+</body>
+</html>
